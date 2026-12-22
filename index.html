@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E6B5C">
+<meta name="description" content="Suivi personnel de portefeuille crypto en euros.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Mon suivi crypto</title>
+<style>
+/* Carnet de comptes sobre : un grand chiffre en tête, listes denses, navigation en bas. Aucune dépendance externe. */
+:root{
+  --bg:#F4F5F1; --card:#FFFFFF; --fg:#14201F; --muted:#5E6B69; --line:#DDE2DD;
+  --accent:#0E6B5C; --accent-fg:#FFFFFF; --gain:#1B7F4B; --loss:#B3402A; --warn:#8A5A00; --warn-bg:#FBF1D9;
+  --f-display:"Space Grotesk","Avenir Next","Segoe UI",system-ui,sans-serif; --f-body:"Inter","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F1716; --card:#172321; --fg:#E8EEEC; --muted:#93A3A0; --line:#2A3A37;
+  --accent:#3FBFA6; --accent-fg:#06201B; --gain:#4CC98A; --loss:#F08A73; --warn:#F2C66B; --warn-bg:#2E2511; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45;
+  padding-block:0 84px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:640px;margin:0 auto}
+h1,h2,h3{font-family:var(--f-display);margin:0}
+header{padding:18px 0 6px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{font-size:18px;font-weight:600}
+.small{font-size:12.5px;color:var(--muted)}
+.hero{padding:10px 0 4px}
+.hero .lab{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.hero .big{font-family:var(--f-display);font-size:40px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pair{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 2px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0;flex:1 1 140px}
+.chip b{display:block;font-family:var(--f-display);font-size:17px;font-variant-numeric:tabular-nums}
+.gain{color:var(--gain)} .loss{color:var(--loss)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:10px;padding:10px 14px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+.btn:disabled{opacity:.55}
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:hidden}
+.item{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:11px 14px;border-top:1px solid var(--line);align-items:center;width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0}
+.item:first-child{border-top:0}
+.item .t{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.item .v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.item .s{font-size:12.5px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.item .s2{font-size:12.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:4px;background:var(--line);border-radius:2px;grid-column:1/-1;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:2px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;gap:4px;padding:6px max(10px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-right,0px));z-index:5}
+nav button{flex:1;max-width:200px;background:none;border:0;padding:9px 6px;border-radius:10px;color:var(--muted);font-weight:600}
+nav button[aria-current="true"]{background:var(--bg);color:var(--accent)}
+.note{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px}
+.sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px))}
+.sheet h2{font-size:18px;margin-bottom:10px}
+label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 3px}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sec{margin-top:22px}
+.sec h2{font-size:15px;margin-bottom:2px}
+.empty{padding:22px 16px;color:var(--muted);text-align:center}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--muted);margin-right:6px}
+.err{color:var(--loss);font-size:13px;margin-top:8px}
+.manual{font-size:11px;color:var(--warn);margin-left:6px}
+@media (max-width:380px){.hero .big{font-size:34px}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Mon suivi crypto</h1><span class="small" id="sync"></span></header>
+  <main id="main"></main>
+</div>
+<nav aria-label="Navigation">
+  <button data-tab="pf" aria-current="true">Portefeuille</button>
+  <button data-tab="ops">Opérations</button>
+  <button data-tab="tax">Impôt</button>
+</nav>
+<div id="sheetRoot"></div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<script>
+/* ============ Données de départ (au 22/12/2026) ============ */
+const SEED = {ops:{},positions:{},settings:{main:{rate:1.08,priceAt:null}}};
+
+/* ============ Petite base de données locale (sur cet appareil) ============ */
+const STORE='suivi-crypto-v1';
+let persistOK=true;
+const db=(()=>{
+  let data=null;
+  try{const raw=localStorage.getItem(STORE);if(raw)data=JSON.parse(raw)}catch(e){}
+  if(!data||!data.ops)data=JSON.parse(JSON.stringify(SEED));
+  try{localStorage.setItem(STORE,JSON.stringify(data))}catch(e){persistOK=false}
+  const subs=[];
+  const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(data));persistOK=true}catch(e){persistOK=false}};
+  const notify=()=>subs.forEach(f=>f());
+  const col=n=>data[n]||(data[n]={});
+  const done=()=>{save();notify();return Promise.resolve()};
+  return{
+    collection(n){return{
+      add(o){const id='o'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);col(n)[id]=o;save();notify();return Promise.resolve({id})},
+      onSnapshot(cb){const f=()=>cb({docs:Object.entries(col(n)).map(([id,d])=>({id,data:()=>d}))});subs.push(f);f()}}},
+    doc(p){const [c,id]=p.split('/');return{
+      set(o){col(c)[id]=o;return done()},
+      update(o){col(c)[id]={...(col(c)[id]||{}),...o};return done()},
+      delete(){delete col(c)[id];return done()},
+      onSnapshot(cb){const f=()=>cb({data:()=>col(c)[id]});subs.push(f);f()}}},
+    dump(){return JSON.parse(JSON.stringify(data))},
+    replace(d){data=d;save();notify()}
+  };
+})();
+
+/* ============ État et utilitaires ============ */
+const $=s=>document.querySelector(s);
+const TAX=0.314, SEUIL=305;
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+let installEv=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;if(state.loaded.ops)render()});
+window.addEventListener('appinstalled',()=>{installEv=null;render()});
+let state={ops:[],pos:{},rate:1.08,priceAt:null,manual:{},cur:ls('cur')==='USD'?'USD':'EUR',reg:ls('reg')==='bar'?'bar':'flat',loaded:{ops:false,pos:false}}, tab='pf', busy=false, msg='';
+const eur=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(n||0);
+const eur0=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n||0);
+const usd0=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n||0);
+const usd2=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n||0);
+const m0=n=>state.cur==='USD'?usd0((n||0)*state.rate):eur0(n);
+const m2=n=>state.cur==='USD'?usd2((n||0)*state.rate):eur(n);
+const num=(n,d=6)=>{n=Number(n)||0;const m=Math.abs(n)>=1000?2:(Math.abs(n)>=1?4:d);return new Intl.NumberFormat('fr-FR',{maximumFractionDigits:m}).format(n)};
+const pc=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(n||0)+' %';
+const pct=n=>(n>=0?'+':'')+new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(n)+' %';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dfr=d=>{const [y,m,j]=String(d).split('-');return j&&m?`${j}/${m}/${y}`:d};
+const slug=k=>k.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pn=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isNaN(x)?0:x};
+
+/* ============ Calculs ============ */
+function valueEur(p){return (p.qty||0)*(p.priceUsd||0)/state.rate}
+function totalValue(){return Object.values(state.pos).reduce((a,p)=>a+valueEur(p),0)}
+function sortedOps(){return [...state.ops].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||((a.type==='Vente')-(b.type==='Vente'))||((a.seq||0)-(b.seq||0)))}
+function invested(){let inv=0,rec=0;for(const o of state.ops){if(o.type==='Achat')inv+=(o.eur||0)+(o.fee||0);if(o.type==='Vente')rec+=(o.eur||0)-(o.fee||0)}return {inv,rec,net:inv-rec}}
+function cessions(){
+  let pta=0;const out=[];
+  for(const o of sortedOps()){
+    if(o.type==='Achat')pta+=(o.eur||0)+(o.fee||0);
+    if(o.type==='Vente'){
+      const net=(o.eur||0)-(o.fee||0), F=o.portfolio;
+      let frac=null,gain=null;
+      if(F>0){frac=pta*net/F;gain=net-frac;pta-=frac}
+      out.push({o,net,F,frac,gain,pta});
+    }
+  }
+  return out;
+}
+
+/* ============ Affichage ============ */
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===tab)));
+  const m=$('#main');
+  if(!state.loaded.ops||!state.loaded.pos){m.innerHTML='<div class="empty">Chargement…</div>';return}
+  m.innerHTML = (!state.ops.length&&!Object.keys(state.pos).length)?viewWelcome():tab==='pf'?viewPf():tab==='ops'?viewOps():viewTax();
+  bind();
+}
+function viewWelcome(){
+  return `<section class="hero" style="padding-top:24px"><h2 style="font-size:24px">Bienvenue 👋</h2>
+  <p>Cette application est vide pour le moment. Elle garde tout sur ton appareil, rien n'est envoyé sur internet.</p></section>
+  <div class="list" style="padding:16px"><b>Tu as déjà une sauvegarde ?</b>
+  <p class="small">C'est le petit fichier « sauvegarde-suivi-crypto-….json » fait depuis l'autre version de l'application.</p>
+  <button class="btn" id="rs">Restaurer ma sauvegarde</button></div>
+  <div class="list" style="padding:16px"><b>Tu repars de zéro ?</b>
+  <p class="small">Ajoute tes cryptos, puis tes opérations.</p>
+  <button class="btn ghost" id="addpos">Ajouter une crypto</button></div>
+  ${msg?`<div class="${msg.startsWith('!')?'err':'small'}" style="margin-top:8px">${esc(msg.replace(/^!/,''))}</div>`:''}`;
+}
+function backupNote(){
+  const last=+ls('lastBackup')||0, days=(Date.now()-last)/864e5;
+  if(!persistOK)return `<div class="note">Cet appareil ne garde pas tes données quand tu fermes la page. Fais une sauvegarde complète (onglet Opérations) avant de quitter.</div>`;
+  if(!last||days>14)return `<div class="note">Pense à faire une sauvegarde complète (onglet Opérations) : ${last?'la dernière date de '+Math.floor(days)+' jours.':'tu n\'en as encore jamais fait.'}</div>`;
+  return '';
+}
+function viewPf(){
+  const tv=totalValue(), iv=invested(), gain=tv-iv.net, g=iv.net>0?gain/iv.net*100:0;
+  const rows=Object.entries(state.pos).map(([id,p])=>({id,p,v:valueEur(p)})).filter(r=>r.v>0.005||r.p.qty>0).sort((a,b)=>b.v-a.v);
+  const upd=state.priceAt?`Cours OKX du ${new Date(state.priceAt).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'Cours à actualiser';
+  return `${backupNote()}<section class="hero"><div class="lab">Valeur du portefeuille</div><div class="big">${m0(tv)}</div>
+   <div class="small">1 € = ${num(state.rate,4)} $ · ${upd}</div></section>
+   <div class="pair">
+    <div class="chip"><span class="small">Euros investis (net)</span><b>${m0(iv.net)}</b></div>
+    <div class="chip"><span class="small">Gain / perte</span><b class="${gain>=0?'gain':'loss'}">${gain>=0?'+':''}${m0(gain)} <span class="small ${gain>=0?'gain':'loss'}">${iv.net>0?pct(g):''}</span></b></div>
+   </div>
+   ${installEv?'<div class="row" style="margin-top:12px"><button class="btn ghost" id="inst">Installer sur l\'écran d\'accueil</button></div>':''}
+   <div class="row" style="margin-top:12px"><button class="btn" id="refresh" ${busy?'disabled':''}>${busy?'Actualisation…':'Actualiser les cours'}</button>
+   <button class="btn ghost" id="addpos">Ajouter une crypto</button><button class="btn ghost" id="cur">${state.cur==='USD'?'Afficher en €':'Afficher en $'}</button><button class="btn ghost" id="setrate">Taux €/$</button></div>
+   ${msg?`<div class="${msg.startsWith('!')?'err':'small'}" style="margin-top:8px">${esc(msg.replace(/^!/,''))}</div>`:''}
+   <div class="list">${rows.length?rows.map(r=>`<button class="item" data-pos="${esc(r.id)}"><span class="t">${esc(r.p.name)}${state.manual[r.id]?'<span class="manual">cours à la main</span>':''}</span><span class="v">${m2(r.v)}</span>
+     <span class="s">${num(r.p.qty)} × ${state.cur==='USD'?num(r.p.priceUsd,r.p.priceUsd<0.01?8:4)+' $':num(r.p.priceUsd/state.rate,r.p.priceUsd<0.01?8:4)+' €'}</span><span class="s2">${tv>0?pc(r.v/tv*100):''}</span>
+     <span class="bar"><i style="width:${Math.min(100,tv>0?r.v/tv*100:0)}%"></i></span></button>`).join(''):'<div class="empty">Aucune crypto pour le moment. Ajoutes-en une.</div>'}</div>
+   <p class="small" style="margin-top:12px">Les cours viennent d'OKX (cours publics, sans clé ni accès à ton compte). Touche une ligne pour corriger la quantité ou le cours. « Euros investis » = achats (frais compris) moins ventes nettes.</p>`;
+}
+function viewOps(){
+  const ops=sortedOps().reverse();
+  const last=+ls('lastBackup')||0;
+  return `<div class="row" style="margin-top:8px"><button class="btn" id="addop">+ Nouvelle opération</button><button class="btn ghost" id="exp">Exporter pour la comptable (CSV)</button></div>
+  ${msg?`<div class="${msg.startsWith('!')?'err':'small'}" style="margin-top:8px">${esc(msg.replace(/^!/,''))}</div>`:''}
+  <div class="list">${ops.length?ops.map(o=>{
+    const t=o.type; const isS=t==='Vente';
+    const val=(o.type==='Achat'||isS||o.eur)?eur(o.eur):'';
+    return `<button class="item" data-op="${esc(o.id)}"><span class="t"><span class="tag">${esc(t)}</span>${esc(o.crypto)}</span><span class="v">${val}</span>
+      <span class="s">${dfr(o.date)} · ${num(o.qty)} ${esc(o.crypto)}${o.platform?' · '+esc(o.platform):''}</span><span class="s2">${o.fee?'frais '+eur(o.fee):''}</span></button>`}).join(''):'<div class="empty">Aucune opération.</div>'}</div>
+  <div class="sec"><h2>Sauvegarde de tes données</h2>
+   <p class="small">Tes données sont gardées sur cet appareil. La sauvegarde complète est un petit fichier à ranger sur ton ordinateur ou ton cloud : il te permet de tout retrouver si tu changes de téléphone ou si le navigateur est vidé. ${last?'Dernière sauvegarde : '+new Date(last).toLocaleDateString('fr-FR')+'.':'Aucune sauvegarde pour le moment.'}</p>
+   <div class="row"><button class="btn" id="bk">Sauvegarde complète</button><button class="btn ghost" id="rs">Restaurer une sauvegarde</button></div></div>`;
+}
+function viewTax(){
+  const cs=cessions(); const byY={};
+  cs.forEach(c=>{const y=c.o.date.slice(0,4);(byY[y]=byY[y]||{tot:0,gain:0,miss:0,items:[]});byY[y].tot+=c.net+(c.o.fee||0);byY[y].items.push(c);if(c.gain==null)byY[y].miss++;else byY[y].gain+=c.gain});
+  const years=Object.keys(byY).sort().reverse();
+  const cards=years.map(y=>{const d=byY[y];const ex=d.tot<=SEUIL;const tax=ex?0:Math.max(0,d.gain)*(state.reg==='bar'?0.186:TAX);
+   return `<div class="sec"><h2>${y}</h2>
+   <div class="pair"><div class="chip"><span class="small">Ventes en euros</span><b>${eur(d.tot)}</b></div>
+   <div class="chip"><span class="small">Plus / moins-value</span><b class="${d.gain>=0?'gain':'loss'}">${d.gain>=0?'+':''}${eur(d.gain)}</b></div>
+   <div class="chip"><span class="small">Impôt estimé</span><b>${eur(tax)}</b></div></div>
+   <div class="small">${ex?`Sous le seuil de ${SEUIL} € de ventes dans l'année : exonéré.`:(d.gain<0?'Moins-value : rien à payer, et elle ne se reporte pas sur les années suivantes.':(state.reg==='bar'?'Option barème avec revenus faibles : seuls les prélèvements sociaux sont dus (18,6 %).':'Taux de 31,4 % (flat tax).'))}${d.miss?` ⚠ ${d.miss} vente(s) sans valeur de portefeuille.`:''}</div>
+   <div class="list">${d.items.map(c=>`<div class="item"><span class="t">${dfr(c.o.date)} · ${esc(c.o.crypto)}</span><span class="v ${c.gain==null?'':(c.gain>=0?'gain':'loss')}">${c.gain==null?'—':(c.gain>=0?'+':'')+eur(c.gain)}</span>
+     <span class="s">Vendu ${eur(c.net)} net · portefeuille ${c.F?eur0(c.F):'à renseigner'}</span><span class="s2">PTA ${eur0(c.pta)}</span></div>`).join('')}</div></div>`}).join('');
+  return `<div class="note" style="margin-top:12px">Estimation selon la méthode du portefeuille global (art. 150 VH bis). À valider avec ta comptable.</div>
+  <div class="row" style="margin-top:12px"><button class="btn ghost" id="reg">${state.reg==='bar'?'Mode actuel : barème, revenus faibles (18,6 %). Passer à la flat tax':'Mode actuel : flat tax 31,4 %. Passer au barème, revenus faibles'}</button></div>
+  <p class="small">Avec des revenus très faibles, l'option pour le barème peut supprimer la part impôt sur le revenu (12,8 %) : il ne reste que les prélèvements sociaux. Ta comptable choisit sur ta déclaration.</p>${cards||'<div class="empty">Aucune vente en euros.</div>'}
+  <p class="small" style="margin-top:16px">Pour chaque vente, la valeur de tout ton portefeuille juste avant la vente est demandée dans la fiche de l'opération.</p>`;
+}
+
+/* ============ Fiches ============ */
+function openSheet(html,onReady){const r=$('#sheetRoot');r.innerHTML=`<div class="sheetbg" id="bg"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  $('#bg').addEventListener('click',e=>{if(e.target.id==='bg')closeSheet()});onReady&&onReady()}
+function closeSheet(){$('#sheetRoot').innerHTML='';render()}
+function cryptoOptions(sel){const ks=Object.values(state.pos).map(p=>p.name).sort();return ks.map(k=>`<option ${k===sel?'selected':''}>${esc(k)}</option>`).join('')}
+function opForm(){
+  openSheet(`<h2>Nouvelle opération</h2>
+  <label for="f_type">Type</label><select id="f_type"><option value="Achat">Achat : euros → crypto</option><option value="Vente">Vente : crypto → euros</option><option value="Echange">Échange : crypto → crypto</option></select>
+  <div id="f_fields"></div><div class="err" id="f_err"></div>
+  <div class="row" style="margin-top:16px"><button class="btn" id="f_ok">Enregistrer</button><button class="btn ghost" id="f_no">Annuler</button></div>`,()=>{
+    const draw=()=>{const t=$('#f_type').value;
+      const common=`<label for="f_date">Date</label><input id="f_date" type="date" value="${today()}">`;
+      const dl=`<datalist id="cl">${cryptoOptions()}</datalist>`;
+      if(t==='Echange'){ $('#f_fields').innerHTML=common+dl+`<div class="two"><div><label for="f_c1">Crypto donnée</label><input id="f_c1" list="cl" placeholder="USDC"></div><div><label for="f_q1">Quantité donnée</label><input id="f_q1" inputmode="decimal"></div></div>
+        <div class="two"><div><label for="f_c2">Crypto reçue</label><input id="f_c2" list="cl" placeholder="ONDO"></div><div><label for="f_q2">Quantité reçue</label><input id="f_q2" inputmode="decimal"></div></div>
+        <label for="f_pl">Plateforme</label><input id="f_pl" value="OKX"><label for="f_note">Note</label><input id="f_note">`}
+      else { const v=t==='Vente';
+        $('#f_fields').innerHTML=common+dl+`<label for="f_c1">Crypto</label><input id="f_c1" list="cl" placeholder="BTC">
+        <div class="two"><div><label for="f_q1">Quantité ${v?'vendue':'reçue'}</label><input id="f_q1" inputmode="decimal"></div><div><label for="f_eur">Montant en € ${v?'reçu (avant frais)':'payé (hors frais)'}</label><input id="f_eur" inputmode="decimal"></div></div>
+        <div class="two"><div><label for="f_fee">Frais en €</label><input id="f_fee" inputmode="decimal" placeholder="0"></div><div><label for="f_pl">Plateforme</label><input id="f_pl" value="${v?'Revolut':'OKX'}"></div></div>
+        ${v?`<label for="f_pf">Valeur de tout ton portefeuille juste avant la vente (€)</label><input id="f_pf" inputmode="decimal" value="${Math.round(totalValue())}"><div class="small">Proposé : la valeur actuelle de l'appli. Corrige si besoin.</div>`:''}
+        <label for="f_note">Note</label><input id="f_note">`}
+    };
+    $('#f_type').onchange=draw;draw();$('#f_no').onclick=closeSheet;$('#f_ok').onclick=saveOp;
+  });
+}
+async function bump(name,dq,price){
+  const id=slug(name);const cur=state.pos[id];
+  const data=cur?{...cur,qty:(cur.qty||0)+dq}:{name,qty:dq,priceUsd:price||0};
+  await db.doc('positions/'+id).set(data);
+}
+async function saveOp(){
+  const t=$('#f_type').value, date=$('#f_date').value, err=$('#f_err');
+  const base={date,platform:($('#f_pl')?.value||'').trim(),note:($('#f_note')?.value||'').trim(),seq:Date.now()};
+  try{
+    if(!date)throw new Error('Choisis une date.');
+    if(t==='Echange'){
+      const c1=$('#f_c1').value.trim().toUpperCase(),c2=$('#f_c2').value.trim().toUpperCase(),q1=pn($('#f_q1').value),q2=pn($('#f_q2').value);
+      if(!c1||!c2||q1<=0||q2<=0)throw new Error('Renseigne les deux cryptos et les deux quantités.');
+      const n1=findName(c1),n2=findName(c2);
+      await db.collection('ops').add({...base,type:'Sortie échange',crypto:n1,qty:q1,eur:0,fee:0});
+      await db.collection('ops').add({...base,type:'Entrée échange',crypto:n2,qty:q2,eur:0,fee:0,seq:base.seq+1});
+      await bump(n1,-q1);await bump(n2,q2);
+    }else{
+      const c=findName($('#f_c1').value.trim().toUpperCase()),q=pn($('#f_q1').value),e=pn($('#f_eur').value),f=pn($('#f_fee').value);
+      if(!c||q<=0||e<=0)throw new Error('Renseigne la crypto, la quantité et le montant en euros.');
+      const op={...base,type:t,crypto:c,qty:q,eur:e,fee:f};
+      if(t==='Vente'){op.portfolio=pn($('#f_pf').value);if(op.portfolio<=0)throw new Error('Indique la valeur de ton portefeuille avant la vente.')}
+      await db.collection('ops').add(op);
+      await bump(c,t==='Vente'?-q:q, t==='Achat'?(e/q)*state.rate:0);
+    }
+    msg='Opération enregistrée.';closeSheet();
+  }catch(e){err.textContent=e.message||'Impossible d\'enregistrer.'}
+}
+function findName(sym){const hit=Object.values(state.pos).find(p=>p.name.toUpperCase()===sym.toUpperCase());return hit?hit.name:sym}
+function posForm(id){
+  const p=id?state.pos[id]:{name:'',qty:0,priceUsd:0};
+  openSheet(`<h2>${id?esc(p.name):'Ajouter une crypto'}</h2>
+  ${id?'':'<label for="p_name">Nom ou symbole</label><input id="p_name" placeholder="SOL">'}
+  <label for="p_qty">Quantité détenue</label><input id="p_qty" inputmode="decimal" value="${p.qty||''}">
+  <label for="p_price">Cours en ${state.cur==='USD'?'dollars':'euros'}</label><input id="p_price" inputmode="decimal" value="${p.priceUsd?+(state.cur==='USD'?p.priceUsd:p.priceUsd/state.rate).toPrecision(6):''}">
+  <label for="p_ct">Adresse du contrat (seulement pour un jeton absent d'OKX)</label><input id="p_ct" placeholder="0x…" value="${esc(p.contract||'')}" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <label for="p_ch">Réseau du jeton</label><select id="p_ch">${[['bsc','BNB Chain'],['ethereum','Ethereum'],['base','Base'],['solana','Solana'],['polygon','Polygon'],['arbitrum','Arbitrum']].map(([k,v])=>`<option value="${k}" ${(p.chain||'bsc')===k?'selected':''}>${v}</option>`).join('')}</select>
+  <div class="small">Avec l'adresse, « Actualiser » trouve aussi le cours des jetons qui ne sont pas sur OKX. Sans adresse, le cours reste à mettre à la main.</div>
+  <div class="err" id="p_err"></div>
+  <div class="row" style="margin-top:16px"><button class="btn" id="p_ok">Enregistrer</button><button class="btn ghost" id="p_no">Annuler</button>${id?'<button class="btn ghost" id="p_del">Retirer</button>':''}</div>`,()=>{
+    $('#p_no').onclick=closeSheet;
+    if($('#p_del')){let armed=false;$('#p_del').onclick=async e=>{if(!armed){armed=true;e.target.textContent='Confirmer';return}await db.doc('positions/'+id).delete();closeSheet()}}
+    $('#p_ok').onclick=async()=>{try{const name=id?p.name:$('#p_name').value.trim().toUpperCase();if(!name)throw new Error('Indique un nom.');
+      const ct=$('#p_ct').value.trim();const rec={name,qty:pn($('#p_qty').value),priceUsd:state.cur==='USD'?pn($('#p_price').value):pn($('#p_price').value)*state.rate};
+      if(ct){if(!/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(ct))throw new Error('Adresse de contrat invalide.');rec.contract=ct;rec.chain=$('#p_ch').value}
+      await db.doc('positions/'+slug(name)).set(rec);closeSheet()}catch(e){$('#p_err').textContent=e.message}};
+  });
+}
+function opSheet(id){
+  const o=state.ops.find(x=>x.id===id);if(!o)return;
+  openSheet(`<h2>${esc(o.type)} · ${esc(o.crypto)}</h2>
+  <div class="small">${dfr(o.date)}${o.platform?' · '+esc(o.platform):''}</div>
+  <p>${num(o.qty)} ${esc(o.crypto)}${o.eur?' · '+eur(o.eur):''}${o.fee?' · frais '+eur(o.fee):''}</p>
+  ${o.type==='Vente'?`<label for="o_pf">Valeur de tout le portefeuille juste avant la vente (€)</label><input id="o_pf" inputmode="decimal" value="${o.portfolio||''}">`:''}
+  ${o.note?`<div class="small">${esc(o.note)}</div>`:''}
+  <p class="small">Supprimer une opération ne modifie pas les quantités du portefeuille : corrige-les ensuite dans l'onglet Portefeuille.</p>
+  <div class="row" style="margin-top:12px">${o.type==='Vente'?'<button class="btn" id="o_save">Enregistrer</button>':''}<button class="btn ghost" id="o_del">Supprimer</button><button class="btn ghost" id="o_no">Fermer</button></div>`,()=>{
+    $('#o_no').onclick=closeSheet;
+    if($('#o_save'))$('#o_save').onclick=async()=>{await db.doc('ops/'+id).update({portfolio:pn($('#o_pf').value)});closeSheet()};
+    let armed=false;$('#o_del').onclick=async e=>{if(!armed){armed=true;e.target.textContent='Confirmer la suppression';return}await db.doc('ops/'+id).delete();closeSheet()};
+  });
+}
+function rateForm(){
+  openSheet(`<h2>Taux euro / dollar</h2><label for="r_v">1 € vaut … $</label><input id="r_v" inputmode="decimal" value="${state.rate}">
+  <div class="small">Sert à convertir les cours en dollars d'OKX en euros. Mis à jour aussi par « Actualiser les cours » (taux de la Banque centrale européenne).</div>
+  <div class="row" style="margin-top:16px"><button class="btn" id="r_ok">Enregistrer</button><button class="btn ghost" id="r_no">Annuler</button></div>`,()=>{
+    $('#r_no').onclick=closeSheet;$('#r_ok').onclick=async()=>{const v=pn($('#r_v').value);if(v>0.5&&v<2){await db.doc('settings/main').update({rate:v});closeSheet()}};
+  });
+}
+
+/* ============ Cours OKX (publics, sans clé) et taux BCE ============ */
+async function getJson(url,ms=12000){
+  const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}
+}
+async function getRate(){
+  for(const u of['https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD','https://api.frankfurter.app/latest?from=EUR&to=USD']){
+    try{const j=await getJson(u,8000);const v=j?.rates?.USD;if(v>0.5&&v<2)return v}catch(e){}
+  }
+  return null;
+}
+async function dexPrice(chain,addr){
+  const want=addr.toLowerCase();let pairs=null;
+  for(const u of[`https://api.dexscreener.com/tokens/v1/${chain}/${addr}`,`https://api.dexscreener.com/latest/dex/tokens/${addr}`]){
+    try{const j=await getJson(u,10000);const a=Array.isArray(j)?j:(j?.pairs||[]);if(a.length){pairs=a;break}}catch(e){}
+  }
+  if(!pairs)return null;
+  const ok=pairs.filter(p=>p.chainId===chain&&p.baseToken?.address?.toLowerCase()===want&&parseFloat(p.priceUsd)>0);
+  if(!ok.length)return null;
+  ok.sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0));
+  return parseFloat(ok[0].priceUsd);
+}
+const symOf=n=>n.replace(/\s+(Trust|staking)$/i,'').trim().toUpperCase();
+async function refreshPrices(){
+  busy=true;msg='';render();
+  try{
+    let tick;
+    try{tick=await getJson('https://www.okx.com/api/v5/market/tickers?instType=SPOT')}
+    catch(e){throw new Error('OKX n\'est pas joignable (connexion ? ou navigateur qui bloque la requête). Tu peux corriger les cours à la main.')}
+    const px={};for(const t of tick?.data||[]){const v=parseFloat(t.last);if(v>0)px[t.instId]=v}
+    if(!Object.keys(px).length)throw new Error('OKX n\'a rien renvoyé. Réessaie dans un instant.');
+    const rate=await getRate();
+    let n=0;const miss=[];const manual={};const viaDex=[];
+    for(const [id,p] of Object.entries(state.pos)){
+      const s=symOf(p.name);
+      if(s==='USDC'||s==='USDT'){continue}
+      const v=px[s+'-USDT']||px[s+'-USDC']||px[s+'-USD'];
+      if(v>0){await db.doc('positions/'+id).update({priceUsd:v});n++;continue}
+      if(p.contract){const d=await dexPrice(p.chain||'bsc',p.contract);if(d>0){await db.doc('positions/'+id).update({priceUsd:d});n++;viaDex.push(p.name);continue}}
+      miss.push(p.name);manual[id]=true
+    }
+    state.manual=manual;
+    const upd={priceAt:new Date().toISOString()};if(rate)upd.rate=rate;
+    await db.doc('settings/main').update(upd);
+    msg=`${n} cours mis à jour (OKX`+(viaDex.length?`, et ${viaDex.join(', ')} via une place de marché décentralisée`:'')+').'+(miss.length?` Introuvable : ${miss.join(', ')} (cours à mettre à la main).`:'')+(rate?'':' Taux €/$ inchangé (BCE injoignable).');
+  }catch(e){msg='!'+(e.message||'Actualisation impossible. Corrige les cours à la main.')}
+  busy=false;render();
+}
+
+/* ============ Exports et sauvegarde ============ */
+const csvCell=v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const fr=n=>String(n??'').replace('.',',');
+function saveFile(name,text,type){
+  const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+}
+function exportCsv(){
+  const head=['Date','Type','Crypto','Quantité','Montant (€)','Frais (€)','Plateforme','Valeur du portefeuille avant vente (€)','Note'];
+  const lines=[head.join(';')].concat(sortedOps().map(o=>[dfr(o.date),o.type,o.crypto,fr(o.qty),fr(o.eur),fr(o.fee),o.platform,fr(o.portfolio),o.note].map(csvCell).join(';')));
+  saveFile('suivi-crypto-operations.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
+  msg='Fichier CSV préparé : cherche-le dans tes téléchargements.';render();
+}
+function backup(){
+  const d=db.dump();d._app='suivi-crypto';d._date=new Date().toISOString();
+  saveFile('sauvegarde-suivi-crypto-'+today()+'.json',JSON.stringify(d,null,1),'application/json');
+  ls('lastBackup',String(Date.now()));msg='Sauvegarde préparée : cherche-la dans tes téléchargements et range-la en lieu sûr.';render();
+}
+function restore(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const d=JSON.parse(r.result);
+      if(!d||typeof d!=='object'||!d.ops||!d.positions)throw new Error('x');
+      if(!confirm('Remplacer toutes les données de cet appareil par cette sauvegarde ?'))return;
+      delete d._app;delete d._date;
+      db.replace(d);msg='Sauvegarde restaurée.';render();
+    }catch(e){msg='!Ce fichier n\'est pas une sauvegarde de cette application.';render()}
+  };
+  r.readAsText(file);
+}
+
+/* ============ Branchements ============ */
+function bind(){
+  const on=(s,f)=>{const e=$(s);if(e)e.onclick=f};
+  on('#refresh',refreshPrices);on('#inst',async()=>{if(!installEv)return;installEv.prompt();await installEv.userChoice;installEv=null;render()});
+  on('#reg',()=>{state.reg=state.reg==='bar'?'flat':'bar';ls('reg',state.reg);render()});
+  on('#cur',()=>{state.cur=state.cur==='USD'?'EUR':'USD';ls('cur',state.cur);render()});
+  on('#addpos',()=>posForm(null));on('#setrate',rateForm);on('#addop',opForm);on('#exp',exportCsv);on('#bk',backup);
+  on('#rs',()=>{$('#fileIn').value='';$('#fileIn').click()});
+  document.querySelectorAll('[data-pos]').forEach(b=>b.onclick=()=>posForm(b.dataset.pos));
+  document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>opSheet(b.dataset.op));
+}
+$('#fileIn').onchange=e=>{const f=e.target.files[0];if(f)restore(f)};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;msg='';render();window.scrollTo(0,0)});
+
+/* ============ Démarrage ============ */
+db.collection('ops').onSnapshot(s=>{state.ops=s.docs.map(d=>({id:d.id,...d.data()}));state.loaded.ops=true;if(!$('#sheetRoot').firstChild)render()});
+db.collection('positions').onSnapshot(s=>{state.pos={};s.docs.forEach(d=>state.pos[d.id]=d.data());state.loaded.pos=true;if(!$('#sheetRoot').firstChild)render()});
+db.doc('settings/main').onSnapshot(s=>{const d=s.data();if(d){state.rate=d.rate||1.08;state.priceAt=d.priceAt||null}if(!$('#sheetRoot').firstChild)render()});
+render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
