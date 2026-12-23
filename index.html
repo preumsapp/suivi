@@ -141,11 +141,18 @@ const pn=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));re
 /* ============ Calculs ============ */
 function valueEur(p){return (p.qty||0)*(p.priceUsd||0)/state.rate}
 function totalValue(){return Object.values(state.pos).reduce((a,p)=>a+valueEur(p),0)}
+const TOK=/^X(NVDA|AAPL|TSLA|MSFT|AMZN|GOOGL|GOOG|META|SPY|QQQ|COIN|MSTR|HOOD|CRCL|NFLX|AMD)$/i;
+const isAct=p=>!!p&&(p.kind?p.kind==='action':TOK.test(String(p.name||'').replace(/\s+(Trust|staking)$/i,'').trim()));
+const posByName=n=>Object.values(state.pos).find(p=>p.name===n);
+const actName=n=>isAct(posByName(n));
+function cryptoValue(){return Object.values(state.pos).filter(p=>!isAct(p)).reduce((a,p)=>a+valueEur(p),0)}
+function actionValue(){return Object.values(state.pos).filter(isAct).reduce((a,p)=>a+valueEur(p),0)}
 function sortedOps(){return [...state.ops].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||((a.type==='Vente')-(b.type==='Vente'))||((a.seq||0)-(b.seq||0)))}
-function invested(){let inv=0,rec=0;for(const o of state.ops){if(o.type==='Achat')inv+=(o.eur||0)+(o.fee||0);if(o.type==='Vente')rec+=(o.eur||0)-(o.fee||0)}return {inv,rec,net:inv-rec}}
+function invested(){let inv=0,rec=0;for(const o of state.ops){if(actName(o.crypto))continue;if(o.type==='Achat')inv+=(o.eur||0)+(o.fee||0);if(o.type==='Vente')rec+=(o.eur||0)-(o.fee||0)}return {inv,rec,net:inv-rec}}
 function cessions(){
   let pta=0;const out=[];
   for(const o of sortedOps()){
+    if(actName(o.crypto))continue;
     if(o.type==='Achat')pta+=(o.eur||0)+(o.fee||0);
     if(o.type==='Vente'){
       const net=(o.eur||0)-(o.fee||0), F=o.portfolio;
@@ -187,7 +194,7 @@ function viewPf(){
   const rows=Object.entries(state.pos).map(([id,p])=>({id,p,v:valueEur(p)})).filter(r=>r.v>0.005||r.p.qty>0).sort((a,b)=>b.v-a.v);
   const upd=state.priceAt?`Cours OKX du ${new Date(state.priceAt).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'Cours à actualiser';
   return `${backupNote()}<section class="hero"><div class="lab">Valeur du portefeuille</div><div class="big">${m0(tv)}</div>
-   <div class="small">1 € = ${num(state.rate,4)} $ · ${upd}</div></section>
+   <div class="small">1 € = ${num(state.rate,4)} $ · ${upd}</div>${actionValue()>0?`<div class="small" style="margin-top:4px">dont cryptos ${m0(cryptoValue())} · actions tokenisées ${m0(actionValue())}</div>`:''}</section>
    <div class="pair">
     <div class="chip"><span class="small">Euros investis (net)</span><b>${m0(iv.net)}</b></div>
     <div class="chip"><span class="small">Gain / perte</span><b class="${gain>=0?'gain':'loss'}">${gain>=0?'+':''}${m0(gain)} <span class="small ${gain>=0?'gain':'loss'}">${iv.net>0?pct(g):''}</span></b></div>
@@ -196,7 +203,7 @@ function viewPf(){
    <div class="row" style="margin-top:12px"><button class="btn" id="refresh" ${busy?'disabled':''}>${busy?'Actualisation…':'Actualiser les cours'}</button>
    <button class="btn ghost" id="addpos">Ajouter une crypto</button><button class="btn ghost" id="cur">${state.cur==='USD'?'Afficher en €':'Afficher en $'}</button><button class="btn ghost" id="setrate">Taux €/$</button></div>
    ${msg?`<div class="${msg.startsWith('!')?'err':'small'}" style="margin-top:8px">${esc(msg.replace(/^!/,''))}</div>`:''}
-   <div class="list">${rows.length?rows.map(r=>`<button class="item" data-pos="${esc(r.id)}"><span class="t">${esc(r.p.name)}${state.manual[r.id]?'<span class="manual">cours à la main</span>':''}</span><span class="v">${m2(r.v)}</span>
+   <div class="list">${rows.length?rows.map(r=>`<button class="item" data-pos="${esc(r.id)}"><span class="t">${esc(r.p.name)}${isAct(r.p)?'<span class="manual">action tokenisée</span>':''}${state.manual[r.id]?'<span class="manual">cours à la main</span>':''}</span><span class="v">${m2(r.v)}</span>
      <span class="s">${num(r.p.qty)} × ${state.cur==='USD'?num(r.p.priceUsd,r.p.priceUsd<0.01?8:4)+' $':num(r.p.priceUsd/state.rate,r.p.priceUsd<0.01?8:4)+' €'}</span><span class="s2">${tv>0?pc(r.v/tv*100):''}</span>
      <span class="bar"><i style="width:${Math.min(100,tv>0?r.v/tv*100:0)}%"></i></span></button>`).join(''):'<div class="empty">Aucune crypto pour le moment. Ajoutes-en une.</div>'}</div>
    <p class="small" style="margin-top:12px">Les cours viennent d'OKX (cours publics, sans clé ni accès à ton compte). Touche une ligne pour corriger la quantité ou le cours. « Euros investis » = achats (frais compris) moins ventes nettes.</p>`;
@@ -227,7 +234,14 @@ function viewTax(){
    <div class="small">${ex?`Sous le seuil de ${SEUIL} € de ventes dans l'année : exonéré.`:(d.gain<0?'Moins-value : rien à payer, et elle ne se reporte pas sur les années suivantes.':(state.reg==='bar'?'Option barème avec revenus faibles : seuls les prélèvements sociaux sont dus (18,6 %).':'Taux de 31,4 % (flat tax).'))}${d.miss?` ⚠ ${d.miss} vente(s) sans valeur de portefeuille.`:''}</div>
    <div class="list">${d.items.map(c=>`<div class="item"><span class="t">${dfr(c.o.date)} · ${esc(c.o.crypto)}</span><span class="v ${c.gain==null?'':(c.gain>=0?'gain':'loss')}">${c.gain==null?'—':(c.gain>=0?'+':'')+eur(c.gain)}</span>
      <span class="s">Vendu ${eur(c.net)} net · portefeuille ${c.F?eur0(c.F):'à renseigner'}</span><span class="s2">PTA ${eur0(c.pta)}</span></div>`).join('')}</div></div>`}).join('');
-  return `<div class="note" style="margin-top:12px">Estimation selon la méthode du portefeuille global (art. 150 VH bis). À valider avec ta comptable.</div>
+  const acts=Object.values(state.pos).filter(isAct);
+  const divs=state.ops.filter(o=>o.type==='Dividende');const dY={};divs.forEach(o=>{const y=o.date.slice(0,4);dY[y]=(dY[y]||0)+(o.eur||0)});
+  const actBlock=(acts.length||divs.length)?`<div class="sec"><h2>Actions tokenisées</h2>
+   <div class="note">Ce ne sont pas des cryptos : régime des valeurs mobilières (art. 150-0 A). Chaque vente se calcule séparément (prix de vente moins prix d'achat), taxée à 31,4 %, sans seuil de 305 €. Elles ne comptent donc pas dans le calcul crypto ci-dessous.</div>
+   <div class="list">${acts.map(p=>`<div class="item"><span class="t">${esc(p.name)}</span><span class="v">${eur(valueEur(p))}</span><span class="s">${num(p.qty)} détenus</span></div>`).join('')}</div>
+   ${Object.keys(dY).sort().reverse().map(y=>`<div class="pair"><div class="chip"><span class="small">Dividendes ${y} (brut)</span><b>${eur(dY[y])}</b></div></div><div class="small">À déclarer en case 2DC de la déclaration de revenus ${+y+1}. Montant brut, avant tout impôt retenu.</div>`).join('')}
+   <div class="small" style="margin-top:8px">À faire valider par ta comptable : l'achat d'une action tokenisée avec de l'USDC peut être vu comme une cession de crypto.</div></div>`:'';
+  return `${actBlock}<div class="note" style="margin-top:12px">Estimation selon la méthode du portefeuille global (art. 150 VH bis), sur tes cryptos seulement (${eur0(cryptoValue())} aujourd'hui). À valider avec ta comptable.</div>
   <div class="row" style="margin-top:12px"><button class="btn ghost" id="reg">${state.reg==='bar'?'Mode actuel : barème, revenus faibles (18,6 %). Passer à la flat tax':'Mode actuel : flat tax 31,4 %. Passer au barème, revenus faibles'}</button></div>
   <p class="small">Avec des revenus très faibles, l'option pour le barème peut supprimer la part impôt sur le revenu (12,8 %) : il ne reste que les prélèvements sociaux. Ta comptable choisit sur ta déclaration.</p>${cards||'<div class="empty">Aucune vente en euros.</div>'}
   <p class="small" style="margin-top:16px">Pour chaque vente, la valeur de tout ton portefeuille juste avant la vente est demandée dans la fiche de l'opération.</p>`;
@@ -240,20 +254,23 @@ function closeSheet(){$('#sheetRoot').innerHTML='';render()}
 function cryptoOptions(sel){const ks=Object.values(state.pos).map(p=>p.name).sort();return ks.map(k=>`<option ${k===sel?'selected':''}>${esc(k)}</option>`).join('')}
 function opForm(){
   openSheet(`<h2>Nouvelle opération</h2>
-  <label for="f_type">Type</label><select id="f_type"><option value="Achat">Achat : euros → crypto</option><option value="Vente">Vente : crypto → euros</option><option value="Echange">Échange : crypto → crypto</option></select>
+  <label for="f_type">Type</label><select id="f_type"><option value="Achat">Achat : euros → crypto</option><option value="Vente">Vente : crypto → euros</option><option value="Echange">Échange : crypto → crypto</option><option value="Dividende">Dividende d'une action tokenisée</option></select>
   <div id="f_fields"></div><div class="err" id="f_err"></div>
   <div class="row" style="margin-top:16px"><button class="btn" id="f_ok">Enregistrer</button><button class="btn ghost" id="f_no">Annuler</button></div>`,()=>{
     const draw=()=>{const t=$('#f_type').value;
       const common=`<label for="f_date">Date</label><input id="f_date" type="date" value="${today()}">`;
       const dl=`<datalist id="cl">${cryptoOptions()}</datalist>`;
-      if(t==='Echange'){ $('#f_fields').innerHTML=common+dl+`<div class="two"><div><label for="f_c1">Crypto donnée</label><input id="f_c1" list="cl" placeholder="USDC"></div><div><label for="f_q1">Quantité donnée</label><input id="f_q1" inputmode="decimal"></div></div>
+      if(t==='Dividende'){ $('#f_fields').innerHTML=common+dl+`<label for="f_c1">Action tokenisée</label><input id="f_c1" list="cl" placeholder="XNVDA">
+        <div class="two"><div><label for="f_q1">Quantité reçue (en jetons)</label><input id="f_q1" inputmode="decimal"></div><div><label for="f_eur">Valeur brute en € (facultatif)</label><input id="f_eur" inputmode="decimal" placeholder="calculée si vide"></div></div>
+        <label for="f_pl">Plateforme</label><input id="f_pl" value="OKX"><label for="f_note">Note</label><input id="f_note"><div class="small">Le dividende est ajouté à ta quantité. Il est suivi à part, dans l'onglet Impôt.</div>`}
+      else if(t==='Echange'){ $('#f_fields').innerHTML=common+dl+`<div class="two"><div><label for="f_c1">Crypto donnée</label><input id="f_c1" list="cl" placeholder="USDC"></div><div><label for="f_q1">Quantité donnée</label><input id="f_q1" inputmode="decimal"></div></div>
         <div class="two"><div><label for="f_c2">Crypto reçue</label><input id="f_c2" list="cl" placeholder="ONDO"></div><div><label for="f_q2">Quantité reçue</label><input id="f_q2" inputmode="decimal"></div></div>
         <label for="f_pl">Plateforme</label><input id="f_pl" value="OKX"><label for="f_note">Note</label><input id="f_note">`}
       else { const v=t==='Vente';
         $('#f_fields').innerHTML=common+dl+`<label for="f_c1">Crypto</label><input id="f_c1" list="cl" placeholder="BTC">
         <div class="two"><div><label for="f_q1">Quantité ${v?'vendue':'reçue'}</label><input id="f_q1" inputmode="decimal"></div><div><label for="f_eur">Montant en € ${v?'reçu (avant frais)':'payé (hors frais)'}</label><input id="f_eur" inputmode="decimal"></div></div>
         <div class="two"><div><label for="f_fee">Frais en €</label><input id="f_fee" inputmode="decimal" placeholder="0"></div><div><label for="f_pl">Plateforme</label><input id="f_pl" value="${v?'Revolut':'OKX'}"></div></div>
-        ${v?`<label for="f_pf">Valeur de tout ton portefeuille juste avant la vente (€)</label><input id="f_pf" inputmode="decimal" value="${Math.round(totalValue())}"><div class="small">Proposé : la valeur actuelle de l'appli. Corrige si besoin.</div>`:''}
+        ${v?`<label for="f_pf">Valeur de tout ton portefeuille juste avant la vente (€)</label><input id="f_pf" inputmode="decimal" value="${Math.round(cryptoValue())}"><div class="small">Proposé : la valeur actuelle de tes cryptos (sans les actions tokenisées). Corrige si besoin.</div>`:''}
         <label for="f_note">Note</label><input id="f_note">`}
     };
     $('#f_type').onchange=draw;draw();$('#f_no').onclick=closeSheet;$('#f_ok').onclick=saveOp;
@@ -269,6 +286,14 @@ async function saveOp(){
   const base={date,platform:($('#f_pl')?.value||'').trim(),note:($('#f_note')?.value||'').trim(),seq:Date.now()};
   try{
     if(!date)throw new Error('Choisis une date.');
+    if(t==='Dividende'){
+      const c=findName($('#f_c1').value.trim().toUpperCase()),q=pn($('#f_q1').value);let e=pn($('#f_eur').value);
+      if(!c||q<=0)throw new Error('Renseigne l\'action et la quantité reçue.');
+      const pp=posByName(c);if(!e&&pp&&pp.priceUsd>0)e=Math.round(q*pp.priceUsd/state.rate*100)/100;
+      await db.collection('ops').add({...base,type:'Dividende',crypto:c,qty:q,eur:e,fee:0});
+      await bump(c,q);
+      msg='Dividende enregistré (suivi à part, onglet Impôt).';closeSheet();return;
+    }
     if(t==='Echange'){
       const c1=$('#f_c1').value.trim().toUpperCase(),c2=$('#f_c2').value.trim().toUpperCase(),q1=pn($('#f_q1').value),q2=pn($('#f_q2').value);
       if(!c1||!c2||q1<=0||q2<=0)throw new Error('Renseigne les deux cryptos et les deux quantités.');
@@ -284,7 +309,10 @@ async function saveOp(){
       await db.collection('ops').add(op);
       await bump(c,t==='Vente'?-q:q, t==='Achat'?(e/q)*state.rate:0);
     }
-    msg='Opération enregistrée.';closeSheet();
+    msg='Opération enregistrée.';
+    const an=[...new Set([$('#f_c1')?.value,$('#f_c2')?.value].filter(Boolean).map(x=>findName(x.trim().toUpperCase())))].filter(actName);
+    if(an.length)msg='Opération enregistrée. '+an.join(', ')+' est une action tokenisée : elle est suivie à part, hors calcul d\'impôt crypto.';
+    closeSheet();
   }catch(e){err.textContent=e.message||'Impossible d\'enregistrer.'}
 }
 function findName(sym){const hit=Object.values(state.pos).find(p=>p.name.toUpperCase()===sym.toUpperCase());return hit?hit.name:sym}
@@ -294,6 +322,7 @@ function posForm(id){
   ${id?'':'<label for="p_name">Nom ou symbole</label><input id="p_name" placeholder="SOL">'}
   <label for="p_qty">Quantité détenue</label><input id="p_qty" inputmode="decimal" value="${p.qty||''}">
   <label for="p_price">Cours en ${state.cur==='USD'?'dollars':'euros'}</label><input id="p_price" inputmode="decimal" value="${p.priceUsd?+(state.cur==='USD'?p.priceUsd:p.priceUsd/state.rate).toPrecision(6):''}">
+  <label for="p_kind">Type</label><select id="p_kind"><option value="crypto" ${isAct(p)?'':'selected'}>Crypto</option><option value="action" ${isAct(p)?'selected':''}>Action tokenisée (xNVDA…)</option></select>
   <label for="p_ct">Adresse du contrat (seulement pour un jeton absent d'OKX)</label><input id="p_ct" placeholder="0x…" value="${esc(p.contract||'')}" autocapitalize="off" autocorrect="off" spellcheck="false">
   <label for="p_ch">Réseau du jeton</label><select id="p_ch">${[['bsc','BNB Chain'],['ethereum','Ethereum'],['base','Base'],['solana','Solana'],['polygon','Polygon'],['arbitrum','Arbitrum']].map(([k,v])=>`<option value="${k}" ${(p.chain||'bsc')===k?'selected':''}>${v}</option>`).join('')}</select>
   <div class="small">Avec l'adresse, « Actualiser » trouve aussi le cours des jetons qui ne sont pas sur OKX. Sans adresse, le cours reste à mettre à la main.</div>
@@ -302,7 +331,7 @@ function posForm(id){
     $('#p_no').onclick=closeSheet;
     if($('#p_del')){let armed=false;$('#p_del').onclick=async e=>{if(!armed){armed=true;e.target.textContent='Confirmer';return}await db.doc('positions/'+id).delete();closeSheet()}}
     $('#p_ok').onclick=async()=>{try{const name=id?p.name:$('#p_name').value.trim().toUpperCase();if(!name)throw new Error('Indique un nom.');
-      const ct=$('#p_ct').value.trim();const rec={name,qty:pn($('#p_qty').value),priceUsd:state.cur==='USD'?pn($('#p_price').value):pn($('#p_price').value)*state.rate};
+      const ct=$('#p_ct').value.trim();const rec={name,qty:pn($('#p_qty').value),priceUsd:state.cur==='USD'?pn($('#p_price').value):pn($('#p_price').value)*state.rate,kind:$('#p_kind').value};
       if(ct){if(!/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(ct))throw new Error('Adresse de contrat invalide.');rec.contract=ct;rec.chain=$('#p_ch').value}
       await db.doc('positions/'+slug(name)).set(rec);closeSheet()}catch(e){$('#p_err').textContent=e.message}};
   });
@@ -386,8 +415,8 @@ function saveFile(name,text,type){
   document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
 }
 function exportCsv(){
-  const head=['Date','Type','Crypto','Quantité','Montant (€)','Frais (€)','Plateforme','Valeur du portefeuille avant vente (€)','Note'];
-  const lines=[head.join(';')].concat(sortedOps().map(o=>[dfr(o.date),o.type,o.crypto,fr(o.qty),fr(o.eur),fr(o.fee),o.platform,fr(o.portfolio),o.note].map(csvCell).join(';')));
+  const head=['Date','Type','Crypto','Nature','Quantité','Montant (€)','Frais (€)','Plateforme','Valeur du portefeuille avant vente (€)','Note'];
+  const lines=[head.join(';')].concat(sortedOps().map(o=>[dfr(o.date),o.type,o.crypto,(actName(o.crypto)?'Action tokenisée':'Crypto'),fr(o.qty),fr(o.eur),fr(o.fee),o.platform,fr(o.portfolio),o.note].map(csvCell).join(';')));
   saveFile('suivi-crypto-operations.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
   msg='Fichier CSV préparé : cherche-le dans tes téléchargements.';render();
 }
