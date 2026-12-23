@@ -196,7 +196,7 @@ function viewPf(){
   return `${backupNote()}<section class="hero"><div class="lab">Valeur du portefeuille</div><div class="big">${m0(tv)}</div>
    <div class="small">1 € = ${num(state.rate,4)} $ · ${upd}</div>${actionValue()>0?`<div class="small" style="margin-top:4px">dont cryptos ${m0(cryptoValue())} · actions tokenisées ${m0(actionValue())}</div>`:''}</section>
    <div class="pair">
-    <div class="chip"><span class="small">Euros investis (net)</span><b>${m0(iv.net)}</b></div>
+    <div class="chip"><span class="small">Investi (net)</span><b>${m0(iv.net)}</b></div>
     <div class="chip"><span class="small">Gain / perte</span><b class="${gain>=0?'gain':'loss'}">${gain>=0?'+':''}${m0(gain)} <span class="small ${gain>=0?'gain':'loss'}">${iv.net>0?pct(g):''}</span></b></div>
    </div>
    ${installEv?'<div class="row" style="margin-top:12px"><button class="btn ghost" id="inst">Installer sur l\'écran d\'accueil</button></div>':''}
@@ -206,7 +206,7 @@ function viewPf(){
    <div class="list">${rows.length?rows.map(r=>`<button class="item" data-pos="${esc(r.id)}"><span class="t">${esc(r.p.name)}${isAct(r.p)?'<span class="manual">action tokenisée</span>':''}${state.manual[r.id]?'<span class="manual">cours à la main</span>':''}</span><span class="v">${m2(r.v)}</span>
      <span class="s">${num(r.p.qty)} × ${state.cur==='USD'?num(r.p.priceUsd,r.p.priceUsd<0.01?8:4)+' $':num(r.p.priceUsd/state.rate,r.p.priceUsd<0.01?8:4)+' €'}</span><span class="s2">${tv>0?pc(r.v/tv*100):''}</span>
      <span class="bar"><i style="width:${Math.min(100,tv>0?r.v/tv*100:0)}%"></i></span></button>`).join(''):'<div class="empty">Aucune crypto pour le moment. Ajoutes-en une.</div>'}</div>
-   <p class="small" style="margin-top:12px">Les cours viennent d'OKX (cours publics, sans clé ni accès à ton compte). Touche une ligne pour corriger la quantité ou le cours. « Euros investis » = achats (frais compris) moins ventes nettes.</p>`;
+   <p class="small" style="margin-top:12px">Les cours viennent d'OKX (cours publics, sans clé ni accès à ton compte). Touche une ligne pour corriger la quantité ou le cours. « Investi (net) » = achats (frais compris) moins ventes nettes.</p>`;
 }
 function viewOps(){
   const ops=sortedOps().reverse();
